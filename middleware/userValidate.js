@@ -35,6 +35,7 @@ const validateRegister = [
 
 // 验证中间件
 const handleUserValidation = (req, res, next) => {
+    console.log('body:', req.body)   // 看看是不是 {}
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
         return res.error(
@@ -66,10 +67,10 @@ const handleValidationErrors = (req, res, next) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
         return res.status(400).json({
-            success: false,
+            code: 400,
             message: '输入数据验证失败',
             errors: errors.array()
-        });
+        })
     }
     next();
 };
@@ -80,6 +81,5 @@ module.exports = {
     handleUserValidation,
     validateUpdateUser,
     handleValidationErrors,
-
     validateRegister
 };

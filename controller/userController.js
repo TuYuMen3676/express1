@@ -7,7 +7,6 @@ const { generateToken } = require('../utils/jwt');
 const fs = require('fs').promises; // 用 promisify 版本，await 更干净
 
 
-
 // 注册
 exports.register = async (req, res, next) => {
     try {
@@ -225,14 +224,13 @@ exports.profile = async (req, res) => {
 
 exports.login = async (req, res, next) => {
     try {
-        const { username, password } = req.body;
-        if (!username || !password) {
-            return res.status(400).json({ success: false, message: '用户名和密码必填' });
-        }
+        // console.log('Login request:', req);
+        const { username, email, password } = req.body;
+
 
         // 1. 找用户（支持用户名/邮箱）
         let user = await userRepos.findUserByUsername(username) ||
-            await userRepos.findUserByEmail(username);
+            await userRepos.findUserByEmail(email);
         if (!user) {
             return res.status(401).json({ success: false, message: '用户名或密码错误' });
         }
@@ -247,7 +245,7 @@ exports.login = async (req, res, next) => {
         const token = generateToken(user);
 
         // 4. 一次性返回（包含 token）
-        return res.status(200).json({
+        const resDate = {
             success: true,
             message: '登录成功',
             user: {
@@ -258,7 +256,9 @@ exports.login = async (req, res, next) => {
             },
             token,           // ← 这里给 Postman
             expiresIn: '24h'
-        });
+        }
+        // console.log('Login success:', resDate);
+        return res.status(200).json(resDate);
 
     } catch (error) {
         console.error('Login error:', error);

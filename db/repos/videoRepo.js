@@ -1,5 +1,5 @@
-const sql = require('mssql');
-const { getPool } = require('../db');
+const { sql, getPool } = require('../db');
+
 
 async function createVideo({
     userId, title, description, tags, categoryId,
@@ -49,25 +49,24 @@ async function listPage(page = 1, pageSize = 10) {
     const { recordset: list } = await pool.request()
         .input('offset', sql.Int, offset)
         .input('pageSize', sql.Int, pageSize)
-        .query(`SELECT id,
-                   userId,
-                   title,
-                   description,
-                   tags,
-                   categoryId,
-                   cover,
-                   videoPath   AS playUrl,
-                   size,
-                   duration,
-                   likes,
-                   dislikes,
-                   views,
-                   comments,
-                   createAt
-            FROM Videos
-            WHERE status = 1
-            ORDER BY createAt DESC
-            OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY`);
+        .query(`SELECT
+  v.id,
+  u.username                                           AS author,
+  u.image                                              AS avatar,
+  CONCAT('http://localhost:5000', v.cover)            AS cover,
+  CONCAT('http://localhost:5000', v.videoPath)        AS src,
+  v.description,
+  v.likes,
+  v.comments,
+  v.favorites,
+  0                                                    AS shares,
+  '原创'                                               AS musicTitle,
+  u.image                                              AS musicCover
+FROM Videos v
+JOIN Users u ON u.id = v.userId
+WHERE v.status = 1
+ORDER BY v.createAt DESC
+OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;`);
 
     return {
         total,

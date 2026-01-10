@@ -1,6 +1,41 @@
-const sql = require('mssql');
-const { getPool } = require('../db');
+const { sql, getPool } = require('../db');
 
+// async function follow(userId, channelId) {
+//     const pool = await getPool();
+//     const { recordset } = await pool.request()
+//         .input('uid', sql.BigInt, userId)
+//         .input('cid', sql.BigInt, channelId)
+//         .query(`
+//       MERGE Follows AS target
+//       USING (VALUES (@uid, @cid)) AS source (userId, channelId)
+//       ON target.userId = source.userId AND target.channelId = source.channelId
+//       WHEN NOT MATCHED THEN
+//         INSERT (userId, channelId) VALUES (source.userId, source.channelId)
+//       OUTPUT $action; -- 返回 'INSERT' 或 'UPDATE'（已存在时为 UPDATE）
+//     `);
+//     // SQL Server MERGE 返回：INSERT = 新增，UPDATE = 已存在
+//     const action = recordset[0][''];
+//     return action === 'INSERT'; // true = 新增，false = 已存在
+// }
+
+
+async function follow(userId, channelId) {
+    const pool = await getPool();
+    const { recordset } = await pool.request()
+        .input('uid', sql.BigInt, userId)
+        .input('cid', sql.BigInt, channelId)
+        .query(`
+      MERGE Follows AS target
+      USING (VALUES (@uid, @cid)) AS source (userId, channelId)
+      ON target.userId = source.userId AND target.channelId = source.channelId
+      WHEN NOT MATCHED THEN
+        INSERT (userId, channelId) VALUES (source.userId, source.channelId)
+      OUTPUT $action; -- 返回 'INSERT' 或 'UPDATE'（已存在时为 UPDATE）
+    `);
+    // SQL Server MERGE 返回：INSERT = 新增，UPDATE = 已存在
+    const action = recordset[0][''];
+    return action === 'INSERT'; // true = 新增，false = 已存在
+}
 // 关注（未关注时插入，已关注时忽略）
 async function follow(userId, channelId) {
     const pool = await getPool();

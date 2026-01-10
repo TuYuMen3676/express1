@@ -1,5 +1,4 @@
-const sql = require('mssql');
-const { getPool } = require('../db');
+const { sql, getPool } = require('../db');
 
 // 新增评论
 async function addComment({ videoId, userId, parentId = null, content }) {
@@ -102,7 +101,7 @@ async function incVideoComment(videoId) {
         .query(`UPDATE Videos SET comments = comments + 1 WHERE id = @vid`);
 }
 
-// 先判断评论是否存在且有效
+// 判断评论是否存在且有效
 async function commentExists(commentId) {
     const pool = await getPool();
     const { recordset } = await pool.request()
@@ -122,4 +121,54 @@ async function decVideoComment(commentId, userId) {
         .query(`UPDATE Comments SET status = 0 WHERE id = @cid AND userId = @uid AND status = 1`);
     return rowsAffected[0] > 0 ? 1 : -1;   // 1 成功  -1 权限不足
 }
-module.exports = { addComment, listComments, deleteComment, incVideoComment, commentExists, decVideoComment };
+
+
+// 评论点赞切换（返回 ±1 变化量）
+async function toggleCommentLike(userId, commentId) {
+    const pool = await getPool();
+    const req = pool.request()
+        .input('uid', sql.BigInt, userId)
+        .input('cid', sql.BigInt, commentId);
+
+    // 先看有没有
+    const { recordset: old } = await req.query(
+        `SELECT 1 FROM CommentLikes WHERE userId = @uid AND commentId = @cid`);
+    if (old.length) {
+        await req.query(`DELETE FROM CommentLikes WHERE userId = @uid AND commentId = @cid`);
+        return -1; // 取消
+    }
+    await req.query(`INSERT INTO CommentLikes (commentId, userId) VALUES (@cid, @uid)`);
+    return 1; // 新增
+}
+
+// 更新评论点赞数
+async function updateCommentLikeCount(commentId, delta) {
+    await pool.request()
+        .input('delta', sql.Int, delta)
+        .input('cid', sql.BigInt, commentId)
+        .query(`UPDATE Comments SET likes = likes + @delta WHERE id = @cid AND status = 1`);
+}
+
+// 热评排序（一级评论按 likes 降序，时间降序）
+async function listHotComments(videoId, page = 1, pageSize = 20) {
+    const offset = (page - 1) * pageSize;
+    const { recordset: list } = await pool.request()
+        .input('vid', sql.BigInt, videoId)
+        .input('offset', sql.Int, offset)
+        .input('pageSize', sql.Int, pageSize)
+        .query(`
+      SELECT c.id, c.content, c.likes, c.createAt,
+             u.id AS userId, u.username, u.cover AS avatarUrl
+      FROM Comments c
+      JOIN Users u ON u.id = c.userId
+      WHERE c.videoId = @vid AND c.parentId IS NULL AND c.status = 1
+      ORDER BY c.likes DESC, c.createAt DESC
+      OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY`);
+    return list;
+}
+
+module.exports = {
+    addComment, listComments, deleteComment, incVideoComment,
+    commentExists, decVideoComment, toggleCommentLike, updateCommentLikeCount,
+    listHotComments
+};

@@ -1,8 +1,9 @@
-const { extractMeta } = require('../utils/videoHelper');
+const { extractMeta, getVideoTime } = require('../utils/videoHelper');
 const videoRepo = require('../db/repos/videoRepo');
 const fs = require('fs').promises;
 const path = require('path');
 const { score } = require('../utils/hotScore');
+const { filter } = require('../utils/sensitive');
 
 
 exports.uploadVideo = async (req, res, next) => {
@@ -10,17 +11,19 @@ exports.uploadVideo = async (req, res, next) => {
         if (!req.file) return res.status(400).json({ message: '未选择视频' });
 
         const userId = req.user.userId;
-        const { title, description, tags, categoryId } = req.body; // ★ 新增字段
+        const { description, tags, categoryId } = req.body; // ★ 新增字段
+        let title = req.body.title;
+        title = filter(title);
         const file = req.file;
         const videoPath = `/uploads/video/${file.filename}`;
         const absPath = path.resolve(file.path);
 
-        // console.log('>>> 入库 videoPath :', videoPath); // 3. 看相对路径
-        // console.log('>>> 绝对路径 absPath :', absPath); // 4. 看绝对路径
-        // 1. 提取时长 & 封面
-        const { duration, coverPath } = await extractMeta(absPath);
+        // ★ 提取时长 & 封面
+        const meta = await extractMeta(absPath);
+        const coverPath = meta.coverPath;   // 取字符串
+        const duration = await getVideoTime(absPath);
 
-        // 2. 入库（把新字段一并带过去）
+        // ★ 入库
         const videoId = await videoRepo.createVideo({
             userId,
             title: title || file.originalname,
@@ -37,7 +40,7 @@ exports.uploadVideo = async (req, res, next) => {
             comments: 0
         });
 
-        // 3. 返回
+        // ★ 返回
         res.status(201).json({
             message: '上传成功',
             data: {
@@ -52,6 +55,7 @@ exports.uploadVideo = async (req, res, next) => {
             }
         });
     } catch (e) {
+        console.error('>>> upload 控制器错误：', e.message, e.stack);
         if (req.file) await fs.unlink(req.file.path);
         next(e);
     }
@@ -78,6 +82,10 @@ exports.getVideo = async (req, res, next) => {
         const detail = await videoRepo.getVideoDetail(videoId, userId);
         await score(videoId, 'view');
         if (!detail) return res.status(404).json({ message: '视频不存在' });
+        // 只记录「已登录」且「看过 > 5 秒」的播放
+        if (req.user && req.user.userId) {
+            historyRepo.recordWatch(req.user.userId, videoId, 0, detail.duration);
+        }
         return res.json({ message: 'success', data: detail });
     } catch (e) {
         next(e);

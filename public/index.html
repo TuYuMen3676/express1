@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+    <meta charset="utf-8">
+    <title>短视频 - 原生客户端</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <h1>短视频原生客户端</h1>
+
+    <!-- ① 登录/注册 -->
+    <section id="auth">
+        <input id="username" placeholder="用户名">
+        <input id="email" placeholder="邮箱">
+        <input id="password" placeholder="密码" type="password">
+        <button onclick="register()">注册</button>
+        <button onclick="login()">登录</button>
+    </section>
+
+
+    <!-- ② 上传 -->
+    <section id="upload" style="display:none;">
+        <input type="file" id="videoFile" accept="video/*">
+        <input id="title" placeholder="标题">
+        <button onclick="uploadVideo()">上传视频</button>
+        <p id="uploadResult"></p>
+    </section>
+
+    <!-- ③ 播放+点赞+收藏 -->
+    <section id="player" style="display:none;">
+        <video id="playervideo" muted controls width="640" height="800"></video>
+        <button onclick="likeVideo()">点赞</button>
+        <button onclick="dislikeVideo()">取消点赞</button>
+        <button onclick="comment()">评论</button>
+        <button onclick="toggleFavorite()">收藏</button>
+        <p id="likeResult"></p>
+    </section>
+
+    <!-- ④ 历史记录 -->
+    <section id="history" style="display:none;">
+        <h3>观看历史</h3>
+        <ul id="historyList"></ul>
+    </section>
+
+    <!-- ⑤ 搜索 -->
+    <section id="search">
+        <input id="searchKey" placeholder="搜索关键词">
+        <button onclick="searchVideos()">搜索</button>
+        <ul id="searchList"></ul>
+    </section>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/upload.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/comment.js"></script>
+    <script src="js/search.js"></script>
+</body>
+
+</html>

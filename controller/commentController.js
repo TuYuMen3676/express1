@@ -1,4 +1,5 @@
 const commentRepo = require('../db/repos/commentRepo');
+const { filter } = require('../utils/sensitive');
 const { sql, getPool } = require('../db/db');
 // 发表评论
 exports.addComment = async (req, res, next) => {
@@ -6,6 +7,7 @@ exports.addComment = async (req, res, next) => {
         const userId = req.user.userId;
         const videoId = parseInt(req.params.id);
         const { content, parentId = null } = req.body;
+        content = filter(req.body.content);
         if (!content || content.trim().length < 1) {
             return res.status(400).json({ message: '评论内容不能为空' });
         }
@@ -23,6 +25,7 @@ exports.listComments = async (req, res, next) => {
         const videoId = parseInt(req.params.id);
         const page = parseInt(req.query.page) || 1;
         const pageSize = parseInt(req.query.pageSize) || 20;
+
         const data = await commentRepo.listComments(videoId, page, pageSize);
         return res.json({ message: 'success', data });
     } catch (e) {
@@ -60,6 +63,33 @@ exports.deleteComment = async (req, res, next) => {
         // 正常成功
         await commentRepo.decVideoComment(videoId);
         return res.json({ message: '删除成功' });
+    } catch (e) {
+        next(e);
+    }
+};
+
+//评论点赞
+exports.toggleCommentLike = async (req, res, next) => {
+    try {
+        const userId = req.user.userId;
+        const commentId = parseInt(req.params.commentId);
+        const delta = await commentRepo.toggleCommentLike(userId, commentId);
+        await commentRepo.updateCommentLikeCount(commentId, delta);
+        return res.json({ message: delta > 0 ? '点赞成功' : '取消点赞', delta });
+    } catch (e) {
+        next(e);
+    }
+};
+
+//热评列表
+exports.listHotComments = async (req, res, next) => {
+    try {
+        const videoId = parseInt(req.params.id);
+        const page = parseInt(req.query.page) || 1;
+        const pageSize = parseInt(req.query.pageSize) || 20;
+
+        const list = await commentRepo.listHotComments(videoId, page, pageSize);
+        return res.json({ message: 'success', data: { list } });
     } catch (e) {
         next(e);
     }

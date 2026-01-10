@@ -1,5 +1,5 @@
-const sql = require('mssql');
-const { getPool } = require('../db');
+const { sql, getPool } = require('../db');
+
 
 async function toggleLike(videoId, userId, likeType) {
     const pool = await getPool();                 // ① 先拿池

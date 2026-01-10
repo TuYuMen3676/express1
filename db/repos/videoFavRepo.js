@@ -1,5 +1,5 @@
-const sql = require('mssql');
-const { getPool } = require('../db');
+const { sql, getPool } = require('../db');
+
 
 /** 收藏/取消收藏，返回 { action:'added'|'canceled' } */
 async function toggleFavorite(videoId, userId) {
